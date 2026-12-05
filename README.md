@@ -51,8 +51,5 @@ Run Jest tests using `npm run test`, `npm run test:e2e`, or `npm run test:cov`[c
 - `develop` — integration branch for testing features
 - `feature/<module-name>` — feature branches merged into `develop` via pull request[cite: 26]
 
-## Team
-- **Figuron, Sophia Gabrielle E.** — Backend Development
-- **Mala, Aliah Levi C.** — Backend Development[cite: 4, 31]
 
 Caraga State University — College of Computing and Information Sciences (ITE 18: Applications Development and Emerging Technologies)[cite: 4].
