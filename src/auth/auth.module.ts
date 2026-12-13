@@ -6,16 +6,20 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { requireJwtSecret } from './jwt-secret';
 
 @Module({
   imports: [
     PassportModule,
+    // Rate limiting for the auth endpoints (login/register are limited further in the controller)
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }]),
     ConfigModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET') || 'dev-secret',
+        secret: requireJwtSecret(configService),
         signOptions: { expiresIn: '7d' },
       }),
     }),
