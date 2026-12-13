@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ example: 'Maria Clara' })
@@ -41,5 +41,12 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   @MaxLength(90000)
+  @Matches(
+    /^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https:\/\/[^\s]+)?$/,
+    {
+      message:
+        'profile_picture must be a PNG/JPEG/WEBP image data URL, an https image link, or empty to remove it',
+    },
+  )
   profile_picture?: string;
 }
