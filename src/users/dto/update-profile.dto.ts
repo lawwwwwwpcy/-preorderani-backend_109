@@ -32,4 +32,14 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   about_farm?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Profile picture as an image URL or a small data URL. Send an empty string to remove it.',
+    example: 'data:image/jpeg;base64,/9j/4AAQ...',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(90000)
+  profile_picture?: string;
 }

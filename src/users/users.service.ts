@@ -15,6 +15,7 @@ export class UsersService {
     user_location: true,
     farming_experience: true,
     about_farm: true,
+    profile_picture: true,
     created_at: true,
     role: true,
   };
@@ -53,6 +54,9 @@ export class UsersService {
         ...(dto.about_farm !== undefined && {
           about_farm: dto.about_farm.trim(),
         }),
+        ...(dto.profile_picture !== undefined && {
+          profile_picture: dto.profile_picture.trim() || null,
+        }),
       },
       select: this.profileSelect,
     });
@@ -68,6 +72,7 @@ export class UsersService {
         user_phone: true,
         farming_experience: true,
         about_farm: true,
+        profile_picture: true,
         created_at: true,
         role: true,
       },
