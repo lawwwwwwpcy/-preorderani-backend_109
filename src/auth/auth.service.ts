@@ -9,7 +9,12 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
+import { ConfigService } from '@nestjs/config';
+import { MailService } from '../mail/mail.service';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { Logger } from '@nestjs/common';
 import { GoogleUser } from './strategies/google.strategy';
 
 @Injectable()
@@ -17,7 +22,95 @@ export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
+    private mail: MailService,
+    private config: ConfigService,
   ) {}
+
+  private readonly logger = new Logger(AuthService.name);
+  private static readonly RESET_MINUTES = 30;
+
+  private hashToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  /**
+   * Emails a one-time reset link. Always answers the same way, so nobody can
+   * use this endpoint to find out which emails are registered.
+   */
+  async requestPasswordReset(dto: ForgotPasswordDto) {
+    const generic = {
+      message:
+        'If that email is registered, a password reset link has been sent.',
+    };
+
+    const user = await this.prisma.users.findUnique({
+      where: { user_email: dto.user_email.toLowerCase().trim() },
+    });
+    if (!user) return generic;
+
+    const token = randomBytes(32).toString('hex');
+    await this.prisma.users.update({
+      where: { user_id: user.user_id },
+      data: {
+        reset_token_hash: this.hashToken(token),
+        reset_token_expires: new Date(
+          Date.now() + AuthService.RESET_MINUTES * 60_000,
+        ),
+      },
+    });
+
+    const frontend = (
+      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3001'
+    )
+      .split(',')[0]
+      .trim()
+      .replace(/\/$/, '');
+    const link = `${frontend}/reset-password?token=${token}`;
+
+    const name = user.user_name.replace(/[<>&"]/g, '');
+    const html = `<div style="font-family:Arial,sans-serif;max-width:480px">
+<h2>Reset your PreOrderAni password</h2>
+<p>Hi ${name},</p>
+<p>We received a request to reset your password. This link works once and expires in ${AuthService.RESET_MINUTES} minutes.</p>
+<p><a href="${link}" style="background:#2f6b3b;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Reset password</a></p>
+<p style="font-size:12px;color:#666">If the button doesn't work, copy this link into your browser:<br>${link}</p>
+<p style="font-size:12px;color:#666">If you didn't ask for this, you can ignore this email. Your password won't change.</p></div>`;
+    const text = `Reset your PreOrderAni password (valid ${AuthService.RESET_MINUTES} minutes, one use):\n${link}\n\nIf you didn't ask for this, ignore this email.`;
+
+    // Not awaited: the response time must not reveal whether the email exists.
+    this.mail
+      .send(user.user_email, 'Reset your PreOrderAni password', html, text)
+      .catch((err: unknown) =>
+        this.logger.error(
+          `Could not send the reset email: ${err instanceof Error ? err.message : String(err)}`,
+        ),
+      );
+
+    return generic;
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.prisma.users.findFirst({
+      where: {
+        reset_token_hash: this.hashToken(dto.token),
+        reset_token_expires: { gt: new Date() },
+      },
+    });
+    if (!user) {
+      throw new BadRequestException('This reset link is invalid or has expired.');
+    }
+
+    await this.prisma.users.update({
+      where: { user_id: user.user_id },
+      data: {
+        user_password: await bcrypt.hash(dto.new_password, 10),
+        // The link works only once.
+        reset_token_hash: null,
+        reset_token_expires: null,
+      },
+    });
+    return { message: 'Your password has been reset. You can now log in.' };
+  }
 
   async register(dto: RegisterDto) {
     const existingUser = await this.prisma.users.findUnique({

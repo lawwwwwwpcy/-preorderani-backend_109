@@ -8,6 +8,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { requireJwtSecret } from './jwt-secret';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { requireJwtSecret } from './jwt-secret';
     // Rate limiting for the auth endpoints (login/register are limited further in the controller)
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }]),
     ConfigModule,
+    MailModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
